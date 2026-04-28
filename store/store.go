@@ -421,6 +421,7 @@ type Store struct {
 	CommitTimeout            time.Duration
 	ApplyTimeout             time.Duration
 	RaftLogLevel             string
+	ResolveAddress           func(address string) (string, error)
 	NoFreeListSync           bool
 	AutoVacInterval          time.Duration
 	AutoOptimizeInterval     time.Duration
@@ -2088,7 +2089,7 @@ func (s *Store) Notify(nr *proto.NotifyRequest) error {
 	// to incomplete DNS records across the underlying infrastructure. If it can't
 	// then don't consider this Notify attempt successful -- so the notifying node
 	// will presumably try again.
-	if addr, err := resolvableAddress(nr.Address); err != nil {
+	if addr, err := s.resolvableAddress(nr.Address); err != nil {
 		return fmt.Errorf("failed to resolve %s: %w", addr, err)
 	}
 
@@ -2137,7 +2138,7 @@ func (s *Store) Join(jr *proto.JoinRequest) error {
 	// to incomplete DNS records across the underlying infrastructure. If it can't
 	// then don't consider this join attempt successful -- so the joining node
 	// will presumably try again.
-	if _, err := resolvableAddress(addr); err != nil {
+	if _, err := s.resolvableAddress(addr); err != nil {
 		return fmt.Errorf("failed to resolve %s: %w", addr, err)
 	}
 
@@ -3205,7 +3206,10 @@ func prettyVoter(v bool) string {
 	return "non-voter"
 }
 
-func resolvableAddress(addr string) (string, error) {
+func (s *Store) resolvableAddress(addr string) (string, error) {
+	if s.ResolveAddress != nil {
+		return s.ResolveAddress(addr)
+	}
 	h, _, err := net.SplitHostPort(addr)
 	if err != nil {
 		// Just try the given address directly.
