@@ -306,6 +306,8 @@ type Service struct {
 
 	BuildInfo map[string]any
 
+	Listener net.Listener // If set, Start() uses this listener instead of creating its own.
+
 	logger *log.Logger
 }
 
@@ -337,7 +339,9 @@ func (s *Service) Start() error {
 
 	var ln net.Listener
 	var err error
-	if s.CertFile == "" || s.KeyFile == "" {
+	if s.Listener != nil {
+		ln = s.Listener
+	} else if s.CertFile == "" || s.KeyFile == "" {
 		ln, err = net.Listen("tcp", s.addr)
 		if err != nil {
 			return err
@@ -1611,6 +1615,8 @@ func (s *Service) handlePprof(w http.ResponseWriter, r *http.Request) {
 		pprof.Profile(w, r)
 	case "/debug/pprof/symbol":
 		pprof.Symbol(w, r)
+	case "/debug/pprof/trace":
+		pprof.Trace(w, r)
 	default:
 		pprof.Index(w, r)
 	}
